@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>N-BEATS-X Agricultural Price Forecaster</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        header {
+            background: linear-gradient(135deg, #333 0%, #555 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        header h1 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+        header p {
+            font-size: 0.95em;
+            opacity: 0.9;
+        }
+        main {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            padding: 30px;
+        }
+        .panel {
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid #eee;
+        }
+        .panel h2 {
+            font-size: 1.3em;
+            margin-bottom: 15px;
+            color: #333;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+        .panel h3 {
+            font-size: 1.05em;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            color: #555;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+            font-size: 0.9em;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 0.9em;
+            font-family: monospace;
+        }
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            margin-bottom: 8px;
+        }
+        button:hover {
+            background: #764ba2;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.secondary {
+            background: #764ba2;
+            margin-top: 5px;
+        }
+        button.secondary:hover {
+            background: #667eea;
+        }
+        button.tertiary {
+            background: #3498db;
+        }
+        button.tertiary:hover {
+            background: #2980b9;
+        }
+        .result {
+            background: white;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-top: 15px;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+        .error {
+            border-left-color: #e74c3c;
+            background: #fdeef0;
+        }
+        .success {
+            border-left-color: #27ae60;
+            background: #eaf6f0;
+        }
+        .warning {
+            border-left-color: #f39c12;
+            background: #fef5e7;
+        }
+        #forecast-plot, #decomposition-plot, #stats-plot {
+            min-height: 400px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+        .info-box {
+            background: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 12px;
+            border-radius: 5px;
+            font-size: 0.85em;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+        .stats-box {
+            background: white;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 0.9em;
+        }
+        .stat-label {
+            font-weight: 600;
+            color: #555;
+        }
+        .stat-value {
+            color: #667eea;
+            font-family: monospace;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .tab-buttons button {
+            flex: 1;
+            min-width: 100px;
+            padding: 10px;
+            background: #ecf0f1;
+            color: #333;
+            margin-bottom: 0;
+        }
+        .tab-buttons button.active {
+            background: #667eea;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .quick-presets {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        .quick-presets button {
+            padding: 8px;
+            font-size: 0.85em;
+            margin-bottom: 0;
+        }
+        .sidebar-section {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        .sidebar-section:last-child {
+            border-bottom: none;
+        }
+        @media (max-width: 968px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌾 N-BEATS-X Agricultural Price Forecaster</h1>
+            <p>Neural network-based price prediction with trend & seasonality decomposition</p>
+        </header>
+        
+        <main>
+            <!-- Sidebar: Input Panel -->
+            <div class="panel">
+                <h2>⚙️ Control Panel</h2>
+                
+                <!-- Model Selection -->
+                <div class="sidebar-section">
+                    <h3>Model Type</h3>
+                    <div class="form-group">
+                        <label for="model-type">Select Model:</label>
+                        <select id="model-type" onchange="switchModel()">
+                            <option value="price">💰 Price Prediction</option>
+                            <option value="crop">🌾 Crop Yield Prediction</option>
+                        </select>
+                    </div>
+                    <div id="model-info" style="background: #e8f4f8; border-left: 4px solid #3498db; padding: 10px; border-radius: 5px; font-size: 0.85em; color: #2c3e50; margin-top: 10px;">
+                        <strong>💰 Price Prediction</strong><br>
+                        Forecast agricultural commodity prices based on historical trends
+                    </div>
+                </div>
+                <div class="sidebar-section">
+                    <h3>Commodity</h3>
+                    <div class="form-group">
+                        <label for="commodity">Select Type:</label>
+                        <select id="commodity" onchange="updateCommodity()">
+                            <option value="">--- Choose Commodity ---</option>
+                            <optgroup label="🥬 Vegetables">
+                                <option value="tomato">Tomato</option>
+                                <option value="onion">Onion</option>
+                                <option value="potato">Potato</option>
+                                <option value="carrot">Carrot</option>
+                                <option value="cabbage">Cabbage</option>
+                                <option value="spinach">Spinach</option>
+                            </optgroup>
+                            <optgroup label="🌾 Paddy/Rice">
+                                <option value="basmati">Basmati Rice</option>
+                                <option value="jasmine">Jasmine Rice</option>
+                                <option value="arborite">Arborio Rice</option>
+                                <option value="short_grain">Short Grain Rice</option>
+                                <option value="paddy">Paddy (Raw)</option>
+                            </optgroup>
+                            <optgroup label="🌽 Grains & Cereals">
+                                <option value="wheat">Wheat</option>
+                                <option value="corn">Corn/Maize</option>
+                                <option value="barley">Barley</option>
+                                <option value="sorghum">Sorghum</option>
+                                <option value="oats">Oats</option>
+                                <option value="millet">Millet</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div id="commodity-info" style="background: #e8f4f8; border-left: 4px solid #3498db; padding: 10px; border-radius: 5px; font-size: 0.85em; color: #2c3e50; display: none; margin-top: 10px;"></div>
+                </div>
+
+                <!-- Quick Presets -->
+                <div class="sidebar-section">
+                    <h3>Quick Data</h3>
+                    <div class="quick-presets">
+                        <button class="tertiary" onclick="loadPreset('rising')">📈 Rising</button>
+                        <button class="tertiary" onclick="loadPreset('falling')">📉 Falling</button>
+                        <button class="tertiary" onclick="loadPreset('stable')">➡️ Stable</button>
+                        <button class="tertiary" onclick="loadPreset('volatile')">⚡ Volatile</button>
+                    </div>
+                </div>
+
+                <!-- Price Input -->
+                <div class="sidebar-section">
+                    <h3>Price History</h3>
+                    <div class="info-box">
+                        Enter 12 recent prices (comma/space separated)
+                    </div>
+                    <div class="form-group">
+                        <label for="prices">12 Values:</label>
+                        <textarea id="prices" rows="5" placeholder="20.5, 21.2, 21.0, 21.5, 22.1, 22.0, 21.8, 22.3, 22.5, 23.0, 23.2, 23.1"></textarea>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="sidebar-section">
+                    <h3>Forecast Actions</h3>
+                    <button onclick="predict()">🔮 Predict Next 4</button>
+                    <button class="secondary" onclick="decompose()">📊 Decompose</button>
+                </div>
+
+                <!-- Statistics -->
+                <div class="sidebar-section">
+                    <h3>Input Stats</h3>
+                    <div class="stats-box">
+                        <div class="stat-item">
+                            <span class="stat-label">Mean:</span>
+                            <span class="stat-value" id="stat-mean">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Std Dev:</span>
+                            <span class="stat-value" id="stat-std">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Min:</span>
+                            <span class="stat-value" id="stat-min">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Max:</span>
+                            <span class="stat-value" id="stat-max">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Range:</span>
+                            <span class="stat-value" id="stat-range">-</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Change:</span>
+                            <span class="stat-value" id="stat-change">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status -->
+                <div id="status" style="margin-top: 15px;"></div>
+            </div>
+            
+            <!-- Main Output Panel -->
+            <div class="panel">
+                <h2 id="output-title">📈 Results & Analysis</h2>
+                <div class="tab-buttons">
+                    <button class="active" onclick="switchTab('forecast')">Forecast</button>
+                    <button onclick="switchTab('decomposition')">Decomposition</button>
+                    <button onclick="switchTab('raw')">Raw Data</button>
+                </div>
+                
+                <!-- Forecast Tab -->
+                <div id="forecast" class="tab-content active">
+                    <div id="forecast-plot"></div>
+                    <div id="forecast-table" style="margin-top: 15px; font-family: monospace; font-size: 0.85em;"></div>
+                </div>
+                
+                <!-- Decomposition Tab -->
+                <div id="decomposition" class="tab-content">
+                    <div id="decomposition-plot"></div>
+                </div>
+                
+                <!-- Raw Data Tab -->
+                <div id="raw" class="tab-content">
+                    <div id="raw-output" style="background: #f5f5f5; padding: 15px; border-radius: 5px; font-family: monospace; font-size: 0.85em; max-height: 500px; overflow-y: auto;"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Define switchTab FIRST so HTML elements can call it
+        function switchTab(tabName) {
+            const tabs = document.querySelectorAll('.tab-content');
+            const buttons = document.querySelectorAll('.tab-buttons button');
+
+            tabs.forEach(t => t.classList.remove('active'));
+            buttons.forEach((b, i) => {
+                b.classList.remove('active');
+                if ((i === 0 && tabName === 'forecast') ||
+                    (i === 1 && tabName === 'decomposition') ||
+                    (i === 2 && tabName === 'raw')) {
+                    b.classList.add('active');
+                }
+            });
+
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        const API_URL = 'http://127.0.0.1:5000';
+        let lastForecast = null;
+        let lastHistory = null;
+        let currentCommodity = null;
+        let currentModel = 'price';  // Track current model
+
+        // Commodity metadata
+        const commodities = {
+            tomato: { name: '🍅 Tomato', unit: '₹/kg', minPrice: 20, maxPrice: 80, seasonal: 'Jun-Sep, Dec-Jan' },
+            onion: { name: '🧅 Onion', unit: '₹/kg', minPrice: 15, maxPrice: 60, seasonal: 'Apr-Jun' },
+            potato: { name: '🥔 Potato', unit: '₹/kg', minPrice: 10, maxPrice: 50, seasonal: 'Oct-Mar' },
+            carrot: { name: '🥕 Carrot', unit: '₹/kg', minPrice: 20, maxPrice: 70, seasonal: 'Oct-Mar' },
+            cabbage: { name: '🥬 Cabbage', unit: '₹/kg', minPrice: 8, maxPrice: 40, seasonal: 'Sep-Mar' },
+            spinach: { name: '🥗 Spinach', unit: '₹/kg', minPrice: 15, maxPrice: 60, seasonal: 'Oct-Feb' },
+            basmati: { name: '🌾 Basmati Rice', unit: '₹/kg', minPrice: 40, maxPrice: 120, seasonal: 'Year-round' },
+            jasmine: { name: '🌾 Jasmine Rice', unit: '₹/kg', minPrice: 35, maxPrice: 100, seasonal: 'Year-round' },
+            arborite: { name: '🌾 Arborio Rice', unit: '₹/kg', minPrice: 50, maxPrice: 130, seasonal: 'Year-round' },
+            short_grain: { name: '🌾 Short Grain Rice', unit: '₹/kg', minPrice: 30, maxPrice: 90, seasonal: 'Year-round' },
+            paddy: { name: '🌾 Paddy (Raw)', unit: '₹/kg', minPrice: 20, maxPrice: 70, seasonal: 'Sep-Nov' },
+            wheat: { name: '🌾 Wheat', unit: '₹/kg', minPrice: 18, maxPrice: 55, seasonal: 'Apr-Jun' },
+            corn: { name: '🌽 Corn/Maize', unit: '₹/kg', minPrice: 15, maxPrice: 50, seasonal: 'Dec-Feb' },
+            barley: { name: '🌾 Barley', unit: '₹/kg', minPrice: 20, maxPrice: 60, seasonal: 'Apr-Jun' },
+            sorghum: { name: '🌾 Sorghum', unit: '₹/kg', minPrice: 25, maxPrice: 70, seasonal: 'Oct-Nov' },
+            oats: { name: '🌾 Oats', unit: '₹/kg', minPrice: 35, maxPrice: 100, seasonal: 'Mar-May' },
+            millet: { name: '🌾 Millet', unit: '₹/kg', minPrice: 30, maxPrice: 85, seasonal: 'Nov-Jan' }
+        };
+
+        // ==================== Utility Functions ====================
+        function parsePrices(input) {
+            return input.trim().split(/[,\s]+/).map(x => parseFloat(x)).filter(x => !isNaN(x));
+        }
+
+        function calculateStats(prices) {
+            if (prices.length === 0) return {};
+            const mean = prices.reduce((a, b) => a + b) / prices.length;
+            const variance = prices.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / prices.length;
+            const std = Math.sqrt(variance);
+            const min = Math.min(...prices);
+            const max = Math.max(...prices);
+            const change = prices[prices.length - 1] - prices[0];
+            return { mean: mean.toFixed(2), std: std.toFixed(2), min: min.toFixed(2), max: max.toFixed(2), range: (max - min).toFixed(2), change: change.toFixed(2) };
+        }
+
+        function updateStats() {
+            const input = document.getElementById('prices').value;
+            const prices = parsePrices(input);
+            if (prices.length === 0) {
+                document.getElementById('stat-mean').textContent = '-';
+                document.getElementById('stat-std').textContent = '-';
+                document.getElementById('stat-min').textContent = '-';
+                document.getElementById('stat-max').textContent = '-';
+                document.getElementById('stat-range').textContent = '-';
+                document.getElementById('stat-change').textContent = '-';
+                return;
+            }
+            const stats = calculateStats(prices);
+            document.getElementById('stat-mean').textContent = stats.mean;
+            document.getElementById('stat-std').textContent = stats.std;
+            document.getElementById('stat-min').textContent = stats.min;
+            document.getElementById('stat-max').textContent = stats.max;
+            document.getElementById('stat-range').textContent = stats.range;
+            document.getElementById('stat-change').textContent = (stats.change > 0 ? '📈 +' : '📉 ') + stats.change;
+        }
+
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.className = 'result ' + type;
+            status.innerHTML = message;
+        }
+
+        function updateCommodity() {
+            const commodityId = document.getElementById('commodity').value;
+            currentCommodity = commodityId;
+            const infoDiv = document.getElementById('commodity-info');
+            
+            if (commodityId && commodities[commodityId]) {
+                const info = commodities[commodityId];
+                infoDiv.style.display = 'block';
+                infoDiv.innerHTML = `
+                    <strong>${info.name}</strong><br>
+                    Unit: ${info.unit}<br>
+                    Range: ${info.minPrice}-${info.maxPrice}<br>
+                    Season: ${info.seasonal}
+                `;
+                // Generate realistic prices for this commodity
+                const avgPrice = (info.minPrice + info.maxPrice) / 2;
+                const variance = (info.maxPrice - info.minPrice) / 6;
+                const prices = [];
+                for (let i = 0; i < 12; i++) {
+                    prices.push((avgPrice + (Math.random() - 0.5) * 2 * variance).toFixed(2));
+                }
+                document.getElementById('prices').value = prices.join(', ');
+                updateStats();
+            } else {
+                infoDiv.style.display = 'none';
+            }
+        }
+
+        async function switchModel() {
+            const modelChoice = document.getElementById('model-type').value;
+            currentModel = modelChoice;
+            
+            try {
+                const response = await fetch(`${API_URL}/switch-model`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: modelChoice })
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    const infoDiv = document.getElementById('model-info');
+                    if (modelChoice === 'price') {
+                        infoDiv.innerHTML = '<strong>💰 Price Prediction</strong><br>Forecast agricultural commodity prices based on historical trends';
+                    } else {
+                        infoDiv.innerHTML = '<strong>🌾 Crop Yield Prediction</strong><br>Predict crop yields based on soil nutrients, climate, and rainfall';
+                    }
+                    showStatus(`✅ Switched to ${modelChoice === 'price' ? 'Price' : 'Crop Yield'} model`, 'success');
+                }
+            } catch (err) {
+                showStatus(`❌ Error: ${err.message}`, 'error');
+            }
+        }
+
+        function loadPreset(type) {
+            const presets = {
+                rising: [20, 21, 22, 23, 24, 24.5, 25, 25.5, 26, 26.5, 27, 27.5],
+                falling: [30, 29.5, 29, 28.5, 28, 27.5, 27, 26.5, 26, 25.5, 25, 24.5],
+                stable: [25, 25.1, 24.9, 25.2, 25, 25.1, 25, 24.9, 25.2, 25, 25.1, 25],
+                volatile: [20, 25, 18, 28, 22, 26, 19, 27, 21, 24, 23, 25]
+            };
+            document.getElementById('prices').value = presets[type].join(', ');
+            updateStats();
+        }
+
+        // ==================== API Calls ====================
+        async function predict() {
+            const input = document.getElementById('prices').value;
+            const prices = parsePrices(input);
+
+            if (prices.length < 12) {
+                showStatus('❌ Need at least 12 price values', 'error');
+                return;
+            }
+
+            lastHistory = prices.slice(-12);
+            showStatus('⏳ Forecasting...');
+
+            try {
+                const response = await fetch(`${API_URL}/predict`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ window: lastHistory, model: currentModel })
+                });
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                lastForecast = data.forecast;
+                plotForecast(lastHistory, lastForecast);
+                showStatus('✅ Forecast complete!', 'success');
+                switchTab('forecast');
+            } catch (err) {
+                showStatus(`❌ Error: ${err.message}`, 'error');
+            }
+        }
+
+        async function decompose() {
+            const input = document.getElementById('prices').value;
+            const prices = parsePrices(input);
+
+            if (prices.length < 12) {
+                showStatus('❌ Need at least 12 price values', 'error');
+                return;
+            }
+
+            lastHistory = prices.slice(-12);
+            showStatus('⏳ Computing decomposition...');
+
+            try {
+                const response = await fetch(`${API_URL}/decompose`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ window: lastHistory, model: currentModel })
+                });
+
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                if (data.error) throw new Error(data.error);
+
+                plotDecomposition(data);
+                showStatus('✅ Decomposition complete!', 'success');
+                switchTab('decomposition');
+            } catch (err) {
+                showStatus(`❌ Error: ${err.message}`, 'error');
+            }
+        }
+
+        // ==================== Plotting Functions ====================
+        function plotForecast(history, forecast) {
+            const x_history = Array.from({length: history.length}, (_, i) => i - history.length);
+            const x_forecast = [0, 1, 2, 3];
+            const commodityName = currentCommodity && commodities[currentCommodity] ? commodities[currentCommodity].name : 'Price';
+            const commodityUnit = currentCommodity && commodities[currentCommodity] ? commodities[currentCommodity].unit : 'Units';
+
+            const trace_history = {
+                x: x_history,
+                y: history,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Historical',
+                line: { color: '#95a5a6', width: 2 },
+                marker: { size: 5 }
+            };
+
+            const trace_forecast = {
+                x: x_forecast,
+                y: forecast,
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: 'Forecast',
+                line: { color: '#667eea', width: 3 },
+                marker: { size: 8 }
+            };
+
+            const layout = {
+                title: `📈 ${commodityName} Forecast (Next 4 Periods)`,
+                xaxis: { title: 'Period' },
+                yaxis: { title: commodityUnit },
+                plot_bgcolor: 'rgba(0, 0, 0, 0)',
+                paper_bgcolor: 'white',
+                margin: { l: 60, r: 40, t: 60, b: 40 }
+            };
+
+            Plotly.newPlot('forecast-plot', [trace_history, trace_forecast], layout, { responsive: true });
+
+            // Update output title
+            const titleEl = document.getElementById('output-title');
+            if (currentCommodity && commodities[currentCommodity]) {
+                titleEl.textContent = `📈 ${commodities[currentCommodity].name} - Forecast Results`;
+            } else {
+                titleEl.textContent = '📈 Results & Analysis';
+            }
+
+            // Generate forecast table
+            let table = '<table style="width: 100%; border-collapse: collapse;"><tr><th style="border-bottom: 2px solid #667eea; padding: 8px;">Period</th><th style="border-bottom: 2px solid #667eea; padding: 8px;">Price (' + commodityUnit + ')</th><th style="border-bottom: 2px solid #667eea; padding: 8px;">Change</th></tr>';
+            for (let i = 0; i < forecast.length; i++) {
+                const change = (forecast[i] - (i === 0 ? history[history.length - 1] : forecast[i - 1])).toFixed(2);
+                const changeDir = change > 0 ? '📈' : change < 0 ? '📉' : '➡️';
+                table += `<tr><td style="padding: 8px; border-bottom: 1px solid #eee;">+${i + 1}</td><td style="padding: 8px; border-bottom: 1px solid #eee;">${forecast[i].toFixed(2)}</td><td style="padding: 8px; border-bottom: 1px solid #eee;">${changeDir} ${change}</td></tr>`;
+            }
+            table += '</table>';
+            document.getElementById('forecast-table').innerHTML = table;
+
+            document.getElementById('raw-output').innerHTML = `<strong>Forecast Values (${commodityName}):</strong><br>${JSON.stringify(forecast.map(x => x.toFixed(2)), null, 2)}`;
+        }
+
+        function plotDecomposition(data) {
+            const x_axis = [1, 2, 3, 4];
+            const traces = [
+                { x: x_axis, y: data.forecast, name: 'Forecast', type: 'scatter', mode: 'lines+markers', line: { width: 3 } },
+                { x: x_axis, y: data.trend, name: 'Trend', type: 'scatter', mode: 'lines', line: { dash: 'dash' } },
+                { x: x_axis, y: data.seasonal, name: 'Seasonality', type: 'scatter', mode: 'lines', line: { dash: 'dot' } },
+                { x: x_axis, y: data.generic, name: 'Generic', type: 'scatter', mode: 'lines', line: { dash: 'dashdot' } }
+            ];
+
+            const layout = {
+                title: '📊 Forecast Decomposition (Trend + Seasonality + Generic)',
+                xaxis: { title: 'Period' },
+                yaxis: { title: 'Value' },
+                plot_bgcolor: 'rgba(0, 0, 0, 0)',
+                paper_bgcolor: 'white',
+                hovermode: 'x unified',
+                margin: { l: 60, r: 40, t: 60, b: 40 }
+            };
+
+            Plotly.newPlot('decomposition-plot', traces, layout, { responsive: true });
+            document.getElementById('raw-output').innerHTML = `<strong>Decomposition:</strong><br>${JSON.stringify(data, null, 2)}`;
+        }
+
+        // ==================== Event Listeners ====================
+        document.getElementById('prices').addEventListener('input', updateStats);
+
+        // Initialize
+        updateStats();
+    </script>
+</body>                showStatus('✅ Decomposition complete!', 'success');
+                switchTab('decomposition');
+            } catch (err) {
+                showStatus(`❌ Error: ${err.message}`, 'error');
+            }
+        }
+
+        // Load example data on page load
+        window.addEventListener('load', () => {
+            document.getElementById('prices').value = '20.5, 21.2, 21.0, 21.5, 22.1, 22.0, 21.8, 22.3, 22.5, 23.0, 23.2, 23.1';
+        });
+    </script>
+</body>
+</html>
